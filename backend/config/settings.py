@@ -113,6 +113,10 @@ AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
+    # My Password Validators
+    {
+        'NAME': 'apps.accounts.validators.StrongPasswordValidator',
+    },
 ]
 
 
@@ -243,4 +247,19 @@ SIMPLE_JWT = {
     "UPDATE_LAST_LOGIN": True,
 
     "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
+# Redis Settings
+REDIS_HOST = os.getenv("REDIS_HOST", "redis")
+REDIS_PORT = os.getenv("REDIS_PORT", "6379")
+REDIS_CACHE_DB = os.getenv("REDIS_CACHE_DB", "1")
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": (
+            f"redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CACHE_DB}"
+        ),
+        "TIMEOUT": 300,
+    },
 }
