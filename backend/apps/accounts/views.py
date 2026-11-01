@@ -1,6 +1,5 @@
 import logging
 from rest_framework import generics, status
-from rest_framework.generics import UsesQuerySet
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly, IsAdminUser
 from rest_framework.exceptions import APIException, NotFound
