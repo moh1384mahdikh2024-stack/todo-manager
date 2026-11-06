@@ -1,8 +1,9 @@
 from rest_framework import serializers
-from .models import User, Profile
-from .services import RegisterUser, UserService
-from .validators import validate_timezone
+from apps.accounts.models import User, Profile
+from apps.accounts.services import UserService
+from apps.accounts.validators import validate_timezone
 from django.contrib.auth.password_validation import validate_password as is_password_valid
+from django.db import transaction
 from rest_framework_simplejwt.serializers import (TokenBlacklistSerializer,
                                                   TokenObtainPairSerializer)
 from rest_framework_simplejwt.settings import api_settings
@@ -10,6 +11,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework.exceptions import AuthenticationFailed
 import logging
+import string
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +50,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        return RegisterUser.register(validated_data=validated_data)
+        return UserService.register(validated_data=validated_data)
 
 
 class LoginSerializer(TokenObtainPairSerializer):
@@ -59,13 +61,20 @@ class LoginSerializer(TokenObtainPairSerializer):
 
         except AuthenticationFailed:
             logger.warning(
-                "Login failed | reason=invalid_credentials"
+                "Login failed",
+                extra={
+                    "event": "login_failed",
+                    "reason": "invalid_credentials",
+                }
             )
             raise
 
         logger.info(
-            "Login successful | user_id=%s",
-            self.user.pk,
+            "Login successful",
+            extra={
+                "event": "login_successful",
+                "user_id": str(self.user.pk),
+            }
         )
 
         return data
@@ -85,8 +94,12 @@ class UserTokenBlacklistSerializer(TokenBlacklistSerializer):
 
         except TokenError:
             logger.warning(
-                "Logout failed | user_id=%s | reason=invalid_refresh_token",
-                request.user.pk,
+                "Logout failed",
+                extra={
+                    "event": "logout_failed",
+                    "user_id": str(request.user.pk),
+                    "reason": "invalid_refresh_token",
+                }
             )
 
             raise serializers.ValidationError({
@@ -95,8 +108,12 @@ class UserTokenBlacklistSerializer(TokenBlacklistSerializer):
 
         if str(token_user_id) != str(request.user.pk):
             logger.warning(
-                "Logout failed | user_id=%s | reason=token_user_mismatch",
-                request.user.pk,
+                "Logout failed",
+                extra={
+                    "event": "logout_failed",
+                    "user_id": str(request.user.pk),
+                    "reason": "token_user_mismatch",
+                }
             )
 
             raise serializers.ValidationError({
@@ -116,8 +133,8 @@ class UserBriefSerializer(serializers.ModelSerializer):
 
 class ProfileSerializer(serializers.ModelSerializer):
     user = UserBriefSerializer(read_only=True)
-    first_name = serializers.CharField(write_only=True)
-    last_name = serializers.CharField(write_only=True)
+    first_name = serializers.CharField(write_only=True, required=False)
+    last_name = serializers.CharField(write_only=True, required=False)
 
     class Meta:
         model = Profile
@@ -133,16 +150,40 @@ class ProfileSerializer(serializers.ModelSerializer):
         first_name = validated_data.pop("first_name", None)
         last_name = validated_data.pop("last_name", None)
 
-        user_fields = {}
-        if first_name:
-            user_fields["first_name"] = first_name
-        if last_name is not None:
-            user_fields["last_name"] = last_name
-        if user_fields:
-            user = UserService.update(user_id=instance.user.id, **user_fields)
-        else:
-            user = instance.user
-        profile = super().update(instance, validated_data)
-        logger.info("User's profile updated successfully | user_id = %s | profile_id = %s", user.id, profile.id)
+        with transaction.atomic():
+
+            user_fields = {}
+            if first_name:
+                user_fields["first_name"] = first_name
+            if last_name is not None:
+                user_fields["last_name"] = last_name
+            if user_fields:
+                user = UserService.update(user=instance.user, **user_fields)
+            else:
+                user = instance.user
+            profile = super().update(instance, validated_data)
+
+            transaction.on_commit(
+                lambda: logger.info(
+                    "User's profile updated successfully",
+                    extra={
+                        "event": "profile_updated",
+                        "user_id": str(user.id),
+                        "profile_id": str(profile.id),
+                    })
+            )
+
         return profile
 
+class VerificationCodeSerializer(serializers.Serializer):
+    code = serializers.CharField(required=True,max_length=6,min_length=6)
+
+    def validate_code(self, value):
+        if value is None:
+            raise serializers.ValidationError({"detail": "Code is required."})
+        if len(value) != 6:
+            raise serializers.ValidationError({"detail": "Code must be 6 digits."})
+        for char in value:
+            if char not in string.ascii_uppercase + string.digits:
+                raise serializers.ValidationError({"detail": "Code must contain uppercase letters and digits."})
+        return value
