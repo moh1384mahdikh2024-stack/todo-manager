@@ -3,95 +3,19 @@ import hashlib
 import secrets
 import string
 import hmac
-from multiprocessing import context
 
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
+
+
 from apps.accounts.models import User, Profile
 from apps.accounts.tasks import send_verification_email_code
-from apps.accounts.selectors import ProfileSelector
 
 logger = logging.getLogger(__name__)
 
 
-class UserService:
-
-    @staticmethod
-    @transaction.atomic
-    def register(*, validated_data):
-        try:
-            user = User.objects.create_user(
-                email=validated_data.pop('email'),
-                password=validated_data.pop('password'),
-                **validated_data
-            )
-            transaction.on_commit(
-                lambda: logger.info(
-                    'User registered successfully',
-                    extra={
-                        "event": "register_success",
-                        "user_id": str(user.id),
-                    })
-            )
-
-            return user
-        except Exception:
-            logger.exception(
-                "Something went wrong when trying to register user",
-                extra={
-                    "event": "register_failed",
-                })
-            raise
-
-    @staticmethod
-    @transaction.atomic
-    def update(*, first_name=None, last_name=None, user):
-        try:
-            if first_name:
-                user.first_name = first_name
-            if last_name:
-                user.last_name = last_name
-            user.save()
-            transaction.on_commit(
-                lambda: logger.info(
-                    'User updated successfully',
-                    extra={
-                        "event": "user_update_succeeded",
-                        "user_id": str(user.id),
-                    }
-                )
-            )
-
-            return user
-        except Exception:
-            logger.exception(
-                "Something went wrong when trying to update user",
-                extra={
-                    "event": "update_failed",
-                    "user_id": str(user.id),
-                }
-            )
-            raise
-
-    @staticmethod
-    def invalidate_profile_cache(*, user_id):
-        try:
-            cache.delete(
-                ProfileSelector.get_profile_cache_key(user_id=user_id)
-            )
-        except Exception:
-            logger.exception(
-                "Failed to invalidate profile cache",
-                extra={
-                    "event": "profile_cache_invalidation_failed",
-                    "user_id": str(user_id),
-                }
-            )
-            raise
-
-
-class EmailService:
+class EmailVerificationService:
     class EmailVerificationError(Exception):
         pass
 
@@ -115,7 +39,7 @@ class EmailService:
 
     CODE_LENGTH = 6
     CODE_TTL = 300
-    RESEND_COOLDOWN = 60
+    RESEND_COOLDOWN = 120
     MAX_ATTEMPTS = 5
 
     @staticmethod
@@ -189,7 +113,7 @@ class EmailService:
                 context={
                     'full_name': user.get_full_name(),
                     "verification_code": code,
-                    "expiration_minutes": cls.CODE_TTL
+                    "expiration_minutes": cls.CODE_TTL // 60
                 }
             )
             logger.info(

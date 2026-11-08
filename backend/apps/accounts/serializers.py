@@ -1,7 +1,9 @@
+from typing import Any
+
 from rest_framework import serializers
 from apps.accounts.models import User, Profile
-from apps.accounts.services import UserService
-from apps.accounts.validators import validate_timezone
+from apps.accounts.services.user_services import UserService
+from apps.accounts.validators import validate_timezone as timezone_validator
 from django.contrib.auth.password_validation import validate_password as is_password_valid
 from django.db import transaction
 from rest_framework_simplejwt.serializers import (TokenBlacklistSerializer,
@@ -143,7 +145,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "user", ]
 
     def validate_timezone(self, value):
-        validate_timezone(value)
+        timezone_validator(value)
         return value
 
     def update(self, instance, validated_data):
@@ -175,8 +177,9 @@ class ProfileSerializer(serializers.ModelSerializer):
 
         return profile
 
+
 class VerificationCodeSerializer(serializers.Serializer):
-    code = serializers.CharField(required=True,max_length=6,min_length=6)
+    code = serializers.CharField(required=True, max_length=6, min_length=6, write_only=True)
 
     def validate_code(self, value):
         if value is None:
@@ -187,3 +190,69 @@ class VerificationCodeSerializer(serializers.Serializer):
             if char not in string.ascii_uppercase + string.digits:
                 raise serializers.ValidationError({"detail": "Code must contain uppercase letters and digits."})
         return value
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(
+        write_only=True, min_length=8, required=True,
+        style={'input_type': 'password'}
+    )
+    new_password = serializers.CharField(
+        write_only=True, min_length=8, required=True,
+        style={'input_type': 'password'}
+    )
+    confirm_new_password = serializers.CharField(
+        write_only=True, min_length=8, required=True,
+        style={'input_type': 'password'}
+    )
+
+    def validate_new_password(self, value):
+        is_password_valid(value)
+        return value
+
+    def validate(self, attrs: Any) -> Any:
+        if attrs["new_password"] != attrs["confirm_new_password"]:
+            raise serializers.ValidationError(
+                {"confirm_new_password": "Confirm new password does not match with new password."}
+            )
+        if attrs["new_password"] == attrs["current_password"]:
+            raise serializers.ValidationError({
+                "new_password": "New password must be different from current password."
+            })
+
+        attrs.pop("confirm_new_password", None)
+        return attrs
+
+
+class ResetPasswordEmailSerializer(serializers.Serializer):
+    email = serializers.EmailField(required=True, write_only=True)
+
+
+class ResetPasswordTokenSerializer(serializers.Serializer):
+    new_password = serializers.CharField(
+        write_only=True, min_length=8, required=True,
+        style={'input_type': 'password'}
+    )
+    confirm_new_password = serializers.CharField(
+        write_only=True, min_length=8, required=True,
+        style={'input_type': 'password'}
+    )
+    uid = serializers.CharField(
+        write_only=True, required=True,
+    )
+    token = serializers.CharField(
+        write_only=True, required=True,
+    )
+
+    def validate_new_password(self, value):
+        is_password_valid(value)
+        return value
+
+    def validate(self, attrs: Any) -> Any:
+        if attrs["new_password"] != attrs["confirm_new_password"]:
+            raise serializers.ValidationError(
+                {"confirm_new_password": "Confirm new password does not match with new password."}
+            )
+
+        attrs.pop("confirm_new_password", None)
+        return attrs

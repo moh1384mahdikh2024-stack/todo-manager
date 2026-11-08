@@ -8,11 +8,17 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView
 from django.db import transaction
 
+from apps.accounts import serializers
 from apps.accounts.models import User, Profile
-from apps.accounts.serializers import (RegisterSerializer, LoginSerializer, UserTokenBlacklistSerializer,
-                                       ProfileSerializer, VerificationCodeSerializer)
+from apps.accounts.serializers import (
+    RegisterSerializer, LoginSerializer, UserTokenBlacklistSerializer,
+    ProfileSerializer, VerificationCodeSerializer, ChangePasswordSerializer,
+    ResetPasswordEmailSerializer, ResetPasswordTokenSerializer,
+)
 from apps.accounts.selectors import ProfileSelector
-from apps.accounts.services import UserService, EmailService
+from apps.accounts.services.user_services import UserService
+from apps.accounts.services.email_verification_services import EmailVerificationService
+from apps.accounts.services.reset_password_services import ResetPasswordTokenService
 from apps.common.permissions import IsOwner
 
 logger = logging.getLogger(__name__)
@@ -82,29 +88,30 @@ class VerifyEmailRequestView(APIView):
 
     def post(self, request, *args, **kwargs):
         try:
-            EmailService.request_verification_code(user=request.user)
-        except EmailService.EmailVerificationError as exc:
+            EmailVerificationService.request_verification_code(user=request.user)
+        except EmailVerificationService.EmailVerificationError as exc:
             response_status = (status.HTTP_429_TOO_MANY_REQUESTS
-                               if isinstance(exc, EmailService.VerificationCooldownActive)
+                               if isinstance(exc, EmailVerificationService.VerificationCooldownActive)
                                else status.HTTP_400_BAD_REQUEST)
             return Response({"detail": str(exc)}, status=response_status)
 
         return Response({"detail": "Verification code sent successfully."}, status=status.HTTP_202_ACCEPTED)
 
 
-class EmailVerificationConfirmView(APIView):
+class EmailVerificationConfirmView(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
+    serializer_class = VerificationCodeSerializer
 
     def post(self, request, *args, **kwargs):
-        serializer = VerificationCodeSerializer(data=request.data)
+        serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         try:
-            user = EmailService.verify_code(user=request.user, code=serializer.validated_data["code"])
-        except EmailService.EmailVerificationError as exc:
+            user = EmailVerificationService.verify_code(user=request.user, code=serializer.validated_data["code"])
+        except EmailVerificationService.EmailVerificationError as exc:
             response_status = (
                 status.HTTP_408_REQUEST_TIMEOUT
-                if isinstance(exc, EmailService.VerificationCodeExpired)
+                if isinstance(exc, EmailVerificationService.VerificationCodeExpired)
                 else status.HTTP_400_BAD_REQUEST
             )
             return Response(
@@ -113,7 +120,62 @@ class EmailVerificationConfirmView(APIView):
             )
         serializer = ProfileSerializer(user)
         return Response(
-            {"detail": "Email verified successfully.","profile": serializer.data},
+            {"detail": "Email verified successfully.", "profile": serializer.data},
             status=status.HTTP_200_OK,
         )
 
+
+class ChangePasswordView(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = ChangePasswordSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        UserService.change_password(
+            user=request.user,
+            current_password=serializer.validated_data["current_password"],
+            new_password=serializer.validated_data["new_password"],
+        )
+
+        return Response({"detail": "Password changed successfully."}, status=status.HTTP_200_OK)
+
+
+class ResetPasswordRequestView(generics.GenericAPIView):
+    permission_classes = [AllowAny]
+    serializer_class = ResetPasswordEmailSerializer
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        ResetPasswordTokenService.request(serializer.validated_data["email"])
+        return Response(
+            {
+                "detail": (
+                    "If an account exists with this email, "
+                    "a password reset link will be sent."
+                )
+            },
+            status=status.HTTP_202_ACCEPTED
+        )
+
+
+class ResetPasswordConfirmView(generics.GenericAPIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    serializer_class = ResetPasswordTokenSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        ResetPasswordTokenService.confirm(
+            serializer.validated_data["uid"],
+            serializer.validated_data["token"],
+            serializer.validated_data["new_password"],
+        )
+
+        return Response(
+            {"detail": "Password reset successfully."}, status=status.HTTP_200_OK
+        )

@@ -3,7 +3,11 @@ from django.urls import path
 from rest_framework_simplejwt.views import (
     TokenRefreshView,
 )
-from .views import RegisterView, LoginView, LogoutView, ProfileRetrieveUpdateView,VerifyEmailRequestView,EmailVerificationConfirmView
+from .views import (
+    RegisterView, LoginView, LogoutView, ProfileRetrieveUpdateView,
+    VerifyEmailRequestView, EmailVerificationConfirmView,ChangePasswordView,
+    ResetPasswordRequestView, ResetPasswordConfirmView,
+)
 
 app_name = "accounts"
 
@@ -28,7 +32,34 @@ urlpatterns = [
         RegisterView.as_view(),
         name="register",
     ),
-    path("profile/", ProfileRetrieveUpdateView.as_view(), name="profile"),
-    path("email/verification/request/", VerifyEmailRequestView.as_view(), name="verification_request"),
-    path("email/verification/confirm/",EmailVerificationConfirmView.as_view(), name="verification_confirm"),
+    path(
+        "profile/",
+        ProfileRetrieveUpdateView.as_view(),
+        name="profile"
+    ),
+    path(
+        "email/verification/request/",
+        VerifyEmailRequestView.as_view(),
+        name="verification_request"
+    ),
+    path(
+        "email/verification/confirm/",
+        EmailVerificationConfirmView.as_view(),
+        name="verification_confirm"
+    ),
+    path(
+        "password/change/",
+        ChangePasswordView.as_view(),
+        name="change_password"
+    ),
+    path(
+        "password/reset/request/",
+        ResetPasswordRequestView.as_view(),
+        name="reset_password_request"
+    ),
+    path(
+        "password/reset/confirm/",
+        ResetPasswordConfirmView.as_view(),
+        name="reset_password_confirm"
+    )
 ]

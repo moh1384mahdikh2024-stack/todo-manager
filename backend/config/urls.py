@@ -27,6 +27,7 @@ urlpatterns = [
         "api/v1/auth/",
         include("apps.accounts.urls"),
     ),
+
 ]
 
 if settings.DEBUG:

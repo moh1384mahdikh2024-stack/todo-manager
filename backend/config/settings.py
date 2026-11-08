@@ -15,6 +15,7 @@ import os
 from datetime import timedelta
 from pickle import TRUE
 
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -166,6 +167,7 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "")
 
 # Set User Model
 AUTH_USER_MODEL = 'accounts.User'
+PASSWORD_RESET_TIMEOUT = 600
 
 # Logging Settings
 
@@ -260,7 +262,7 @@ LOGGING = {
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
-        "rest_framework.authentication.SessionAuthentication",
+        # "rest_framework.authentication.SessionAuthentication",
     ],
 
     "DEFAULT_PERMISSION_CLASSES": [
@@ -319,3 +321,6 @@ INTERNAL_IPS = [
     "127.0.0.1",
     # ...
 ]
+
+# Front-End Settings
+FRONTEND_URL = os.getenv("FRONTEND_URL")
