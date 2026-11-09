@@ -5,8 +5,8 @@ from rest_framework_simplejwt.views import (
 )
 from .views import (
     RegisterView, LoginView, LogoutView, ProfileRetrieveUpdateView,
-    VerifyEmailRequestView, EmailVerificationConfirmView,ChangePasswordView,
-    ResetPasswordRequestView, ResetPasswordConfirmView,
+    VerifyEmailRequestView, EmailVerificationConfirmView, ChangePasswordView,
+    ResetPasswordRequestView, ResetPasswordConfirmView, UserDestroyView,
 )
 
 app_name = "accounts"
@@ -61,5 +61,10 @@ urlpatterns = [
         "password/reset/confirm/",
         ResetPasswordConfirmView.as_view(),
         name="reset_password_confirm"
+    ),
+    path(
+        "user/delete/",
+        UserDestroyView.as_view(),
+        name="delete-user"
     )
 ]

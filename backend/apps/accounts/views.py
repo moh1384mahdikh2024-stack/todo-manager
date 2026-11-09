@@ -179,3 +179,26 @@ class ResetPasswordConfirmView(generics.GenericAPIView):
         return Response(
             {"detail": "Password reset successfully."}, status=status.HTTP_200_OK
         )
+
+class UserDestroyView(generics.DestroyAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self):
+        return self.request.user
+
+    def perform_destroy(self, instance) -> None:
+        user_id = instance.pk
+        user_email = instance.email
+
+        instance.delete()
+
+        transaction.on_commit(
+            lambda : logger.info(
+                "User account deleted successfully.",
+                extra={
+                    "event":"delete_user_succeeded",
+                    "user_id":user_id,
+                    "user_email":user_email,
+                }
+            )
+        )
