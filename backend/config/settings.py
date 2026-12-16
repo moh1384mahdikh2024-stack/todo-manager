@@ -13,7 +13,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 from pathlib import Path
 import os
 from datetime import timedelta
-from pickle import TRUE
+from celery.schedules import schedule
 
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -23,7 +23,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('SECRET_KEY')
+SECRET_KEY = os.environ.get('SECRET_KEY','django-insecure-gu#%nftfl!hbj-9q@rt8s1q7@n^8!!t)1@o$c)@_2m41c4vifr')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'apps.categories.apps.CategoriesConfig',
     'apps.tasks.apps.TasksConfig',
     'apps.notifications.apps.NotificationsConfig',
+    'apps.common.caching.apps.CachingConfig',
 ]
 
 MIDDLEWARE = [
@@ -262,12 +263,13 @@ LOGGING = {
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
-        # "rest_framework.authentication.SessionAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
     ],
 
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    "EXCEPTION_HANDLER": "apps.common.exceptions.handlers.custom_exception_handler",
 }
 
 # SimpleJWT Settings
@@ -301,7 +303,8 @@ CACHES = {
 }
 
 # Celery Settings
-CELERY_BROKER_URL = f"redis://{REDIS_HOST}:{REDIS_PORT}/0"
+
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "amqp://guest:guest@rabbitmq:5672//")
 CELERY_RESULT_BACKEND = f'redis://{REDIS_HOST}:{REDIS_PORT}/0'
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_ENABLE_UTC = True
@@ -311,6 +314,16 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+
+CELERY_WORKER_ENABLE_REMOTE_CONTROL = False
+CELERY_WORKER_ENABLE_MINGLE = False
+# Celery Beat
+CELERY_BEAT_SCHEDULE = {
+"check-cache-outbox-db-every-5-seconds": {
+        "task": "caching.tasks.check_cache_exists_in_db",
+        "schedule": 5.0,
+    },
+}
 
 #Django Debug Toolbar Settings
 DEBUG_TOOLBAR_CONFIG = {

@@ -1,16 +1,17 @@
 from django.db import models
-from apps.common.models import UUIDTimestampModel
 from django.conf import settings
 from django.db.models import Q
-
+from apps.accounts.models import User
+from apps.common.models import UUIDTimestampModel
+from apps.common.validators import validate_hex_color
 
 # Create your models here.
 
 class Category(UUIDTimestampModel):
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='categories', on_delete=models.CASCADE)
-    color = models.CharField(max_length=7, default='#7a7a7a')
+    owner = models.ForeignKey(User, related_name='categories', on_delete=models.CASCADE)
+    color = models.CharField(max_length=7, default='#7a7a7a',validators=[validate_hex_color])
     is_default = models.BooleanField(default=False)
 
     def __str__(self):
@@ -21,11 +22,11 @@ class Category(UUIDTimestampModel):
         ordering = ('name',)
         constraints = [
             models.UniqueConstraint(
-                fields=['created_by', 'name'],
+                fields=['owner', 'name'],
                 name='unique_category_per_user',
             ),
             models.UniqueConstraint(
-                fields=['created_by'],
+                fields=['owner'],
                 condition=Q(is_default=True),
                 name='unique_default_category_per_user',
             )

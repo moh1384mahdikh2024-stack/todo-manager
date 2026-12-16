@@ -19,7 +19,7 @@ class Task(UUIDTimestampModel):
         EXPIRED = 5, 'Expired'
 
     name = models.CharField(max_length=255)
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='tasks', on_delete=models.CASCADE)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='tasks', on_delete=models.CASCADE)
     description = models.TextField(blank=True)
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='tasks')
     priority = models.SmallIntegerField(choices=Priority.choices, default=Priority.MEDIUM)

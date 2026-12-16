@@ -1,7 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from apps.common.models import UUIDTimestampModel
-from zoneinfo import available_timezones
+from apps.accounts.validators import validate_timezone
 
 
 # Create your models here.
@@ -81,7 +81,7 @@ class Profile(UUIDTimestampModel):
     theme = models.CharField(max_length=10, choices=ThemeOption.choices, default=ThemeOption.SYSTEM)
     primary_color = models.CharField(max_length=7, choices=PrimaryColorOption.choices,
                                      default=PrimaryColorOption.PURPLE)
-    timezone = models.CharField(max_length=60, choices=[(z, z) for z in available_timezones()], default='UTC')
+    timezone = models.CharField(max_length=60, default='UTC', validators=[validate_timezone])
 
     def __str__(self):
         return self.display_name if self.display_name else self.user.get_full_name()
