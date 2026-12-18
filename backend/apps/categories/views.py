@@ -1,10 +1,12 @@
 import logging
 
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet, ViewSet, GenericViewSet, ReadOnlyModelViewSet
-
+from rest_framework.filters import OrderingFilter
 from django.db import transaction
 
+from apps.categories.filters import CategoryFilter
 from apps.categories.models import Category
 from apps.categories.selectors import CategorySelector
 from apps.categories.serializers import CategorySerializer
@@ -16,11 +18,14 @@ from apps.common.permissions import IsOwner
 logger = logging.getLogger(__name__)
 
 
-class CategoryViewSet(CachedReadMixin, CacheInvalidationMixin, ModelViewSet):
+class CategoryViewSet(CacheInvalidationMixin,CachedReadMixin,ModelViewSet):
     serializer_class = CategorySerializer
     permission_classes = [IsOwner]
     lookup_url_kwarg = 'category_id'
     cache_namespace = 'categories'
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    ordering_fields = ["name","created_at"]
+    filterset_class = CategoryFilter
 
     def get_queryset(self):
         return CategorySelector.get_queryset(self.request.user)
