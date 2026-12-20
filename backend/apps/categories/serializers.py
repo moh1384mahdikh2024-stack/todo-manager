@@ -1,11 +1,7 @@
-import logging
-
 from rest_framework import serializers
 
 from apps.accounts.serializers import UserBriefSerializer
 from apps.categories.models import Category
-
-logger = logging.getLogger(__name__)
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -20,3 +16,9 @@ class CategorySerializer(serializers.ModelSerializer):
         validated_data['owner'] = self.context['request'].user
         return super().create(validated_data)
 
+
+class CategoryBriefSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ['id', 'name', 'color', 'is_default']
+        read_only_fields = ['id', 'name', 'color', 'is_default']

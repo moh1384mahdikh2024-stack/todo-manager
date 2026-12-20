@@ -1,13 +1,12 @@
 import logging
 
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework.response import Response
-from rest_framework.viewsets import ModelViewSet, ViewSet, GenericViewSet, ReadOnlyModelViewSet
+# from rest_framework.response import Response
+from rest_framework.viewsets import ModelViewSet
 from rest_framework.filters import OrderingFilter
 from django.db import transaction
 
 from apps.categories.filters import CategoryFilter
-from apps.categories.models import Category
 from apps.categories.selectors import CategorySelector
 from apps.categories.serializers import CategorySerializer
 from apps.common.caching.mixins import CachedReadMixin, CacheInvalidationMixin

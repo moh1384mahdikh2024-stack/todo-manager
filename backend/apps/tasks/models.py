@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.db import models
 from apps.common.models import UUIDTimestampModel
 from django.conf import settings
@@ -9,6 +10,7 @@ class Priority(models.IntegerChoices):
     LOW = 1, 'Low'
     MEDIUM = 2, 'Medium'
     HIGH = 3, 'High'
+
 
 class Task(UUIDTimestampModel):
     class Status(models.IntegerChoices):
@@ -32,22 +34,36 @@ class Task(UUIDTimestampModel):
 
     def __str__(self):
         return self.name
+
     class Meta:
         verbose_name_plural = 'Tasks'
         verbose_name = 'Task'
         ordering = ('-priority',)
 
+    @property
+    def is_overdue(self):
+        if self.due_date is None:
+            return False
+        return (
+                self.due_date < timezone.now()
+                and self.status not in (
+                    self.Status.CANCELED,
+                    self.Status.COMPLETED,
+                )
+        )
+
 
 class SubTask(UUIDTimestampModel):
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
-    task = models.ForeignKey(Task, on_delete=models.CASCADE,related_name='subtasks')
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name='subtasks')
     priority = models.SmallIntegerField(choices=Priority.choices, default=Priority.MEDIUM)
     is_completed = models.BooleanField(default=False)
     completed_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.name
+
     class Meta:
         verbose_name_plural = 'SubTasks'
         verbose_name = 'SubTask'

@@ -73,6 +73,15 @@ class Profile(UUIDTimestampModel):
         PURPLE = "purple", 'Purple'
         PINK = "pink", 'Pink'
         AQUA = "aqua", 'Aqua'
+    class StartWeekdaysOption(models.IntegerChoices):
+        MONDAY = 0, 'Monday'
+        TUESDAY = 1, 'Tuesday'
+        WEDNESDAY = 2, 'Wednesday'
+        THURSDAY = 3, 'Thursday'
+        FRIDAY = 4, 'Friday'
+        SATURDAY = 5, 'Saturday'
+        SUNDAY = 6, 'Sunday'
+
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
     avatar = models.ImageField(upload_to="avatars/", blank=True, null=True)
@@ -82,6 +91,7 @@ class Profile(UUIDTimestampModel):
     primary_color = models.CharField(max_length=7, choices=PrimaryColorOption.choices,
                                      default=PrimaryColorOption.PURPLE)
     timezone = models.CharField(max_length=60, default='UTC', validators=[validate_timezone])
+    start_weekday = models.PositiveSmallIntegerField(default=0, choices=StartWeekdaysOption.choices)
 
     def __str__(self):
         return self.display_name if self.display_name else self.user.get_full_name()

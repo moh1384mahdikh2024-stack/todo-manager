@@ -1,3 +1,97 @@
-from django.shortcuts import render
+import logging
+
+from rest_framework import status
+from rest_framework.response import Response
+from rest_framework.decorators import action
+from rest_framework.viewsets import ModelViewSet
+from django.db import transaction
+
+from apps.common.caching.mixins import CachedReadMixin, CacheInvalidationMixin
+from apps.common.permissions import IsOwner
+
+from .serializers import TaskSerializer,TaskStatusSerializer
+from .selectors import TaskSelector
+
+logger = logging.getLogger(__name__)
+
 
 # Create your views here.
+
+class TaskViewSet(CachedReadMixin, CacheInvalidationMixin, ModelViewSet):
+    serializer_class = TaskSerializer
+    permission_classes = [IsOwner]
+    lookup_url_kwarg = 'task_id'
+    cache_namespace = 'tasks'
+
+    
+
+
+    def get_queryset(self):
+        return TaskSelector.get_queryset(self.request.user)
+
+
+    @action(detail=True, methods=['patch'],url_path='status', url_name='status')
+    def change_status(self, request, pk=None):
+        task = self.get_object()
+        serializer = TaskStatusSerializer(instance=task, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        transaction.on_commit(
+            lambda : logger.info(
+                "Task status changed successfully",
+                extra={
+                    'event':'task_status',
+                    'task_id':str(task.pk),
+                    'user_id':self.request.user.pk,
+                    'new_status': serializer.data['status']
+
+                }
+            )
+        )
+        response = Response(serializer.data, status=status.HTTP_200_OK)
+        return response
+
+
+
+
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        task = serializer.instance
+        transaction.on_commit(
+            lambda : logger.info(
+                "Task created successfully",
+                extra={
+                    'event':'task_created',
+                    'task_id':str(task.pk),
+                    'user_id':self.request.user.pk,
+                }
+            )
+        )
+
+    def perform_update(self, serializer):
+        super().perform_update(serializer)
+        task = serializer.instance
+        transaction.on_commit(
+            lambda : logger.info(
+                "Task updated successfully",
+                extra={
+                    'event':'task_updated',
+                    'task_id':str(task.pk),
+                    'user_id':self.request.user.pk,
+                }
+            )
+        )
+
+    def perform_destroy(self, instance):
+        task_id = instance.pk
+        super().perform_destroy(instance)
+        transaction.on_commit(
+            lambda : logger.info(
+                "Task deleted successfully",
+                extra={
+                    'event':'task_deleted',
+                    'task_id':str(task_id),
+                    'user_id':self.request.user.pk,
+                }
+            )
+        )

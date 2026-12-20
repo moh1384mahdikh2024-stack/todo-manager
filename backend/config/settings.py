@@ -15,7 +15,6 @@ import os
 from datetime import timedelta
 from celery.schedules import schedule
 
-
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -23,7 +22,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('SECRET_KEY','django-insecure-gu#%nftfl!hbj-9q@rt8s1q7@n^8!!t)1@o$c)@_2m41c4vifr')
+SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-gu#%nftfl!hbj-9q@rt8s1q7@n^8!!t)1@o$c)@_2m41c4vifr')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -189,21 +188,21 @@ LOGGING = {
             "style": "{",
             "datefmt": "%Y-%m-%d %H:%M:%S",
         },
-        "json":{
+        "json": {
             "class": "pythonjsonlogger.json.JsonFormatter",
-            "format":(
+            "format": (
                 "%(asctime)s "
                 "%(levelname)s "
                 "%(name)s "
                 "%(message)s "
             ),
             "datefmt": "%Y-%m-%dT%H:%M:%S%z",
-            "rename_fields":{
-                "asctime":"timestamp",
-                "levelname":"level",
-                "name":"logger",
+            "rename_fields": {
+                "asctime": "timestamp",
+                "levelname": "level",
+                "name": "logger",
             },
-            "json_ensure_ascii":False,
+            "json_ensure_ascii": False,
         },
     },
 
@@ -211,7 +210,7 @@ LOGGING = {
         "console": {
             "class": "logging.StreamHandler",
             "formatter": "json",
-            "level":"INFO"
+            "level": "INFO"
         },
 
         "app_file": {
@@ -235,7 +234,7 @@ LOGGING = {
     },
 
     "root": {
-        "handlers": ["console", "app_file",],
+        "handlers": ["console", "app_file", ],
         "level": "INFO",
     },
 
@@ -323,13 +322,21 @@ CELERY_WORKER_ENABLE_REMOTE_CONTROL = False
 CELERY_WORKER_ENABLE_MINGLE = False
 # Celery Beat
 CELERY_BEAT_SCHEDULE = {
-"check-cache-outbox-db-every-5-seconds": {
+    "check-cache-outbox-db-every-5-seconds": {
         "task": "caching.tasks.check_cache_exists_in_db",
         "schedule": 5.0,
     },
+    "expire_tasks_every_1_minute": {
+        "task": "tasks.tasks.expire_tasks_by_due_date",
+        "schedule": 60.0,
+    },
+    "start_tasks_every_1_minute": {
+        "task": "tasks.tasks.start_tasks_by_start_date",
+        "schedule": 60.0,
+    }
 }
 
-#Django Debug Toolbar Settings
+# Django Debug Toolbar Settings
 DEBUG_TOOLBAR_CONFIG = {
     "SHOW_TOOLBAR_CALLBACK": "debug_toolbar.middleware.show_toolbar_with_docker",
 }
