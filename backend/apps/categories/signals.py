@@ -16,7 +16,7 @@ def create_user_profile(sender, instance, created, **kwargs):
         name = "Uncategorized"
         description = "Default category for uncategorized tasks"
         is_default = True
-        Category.objects.create(name=name, description=description, created_by=instance, is_default=is_default)
+        Category.objects.create(name=name, description=description, owner=instance, is_default=is_default)
 
         transaction.on_commit(
             lambda: logger.info(
