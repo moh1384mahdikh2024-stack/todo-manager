@@ -2,6 +2,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.categories.serializers import CategoryBriefSerializer
+from apps.categories.models import Category
 from apps.accounts.serializers import UserBriefSerializer
 from apps.common.serializers.fields import UserDatetimeField
 
@@ -9,7 +10,12 @@ from .models import Task, SubTask
 
 
 class TaskSerializer(serializers.ModelSerializer):
-    category = CategoryBriefSerializer()
+    category = CategoryBriefSerializer(read_only=True)
+    category_id = serializers.PrimaryKeyRelatedField(
+        source="category",
+        queryset=Category.objects.none(),
+        write_only=True
+    )
     owner = UserBriefSerializer(read_only=True)
 
     start_date = UserDatetimeField(required=False, allow_null=True)
@@ -19,6 +25,18 @@ class TaskSerializer(serializers.ModelSerializer):
     completed_at = UserDatetimeField(read_only=True)
     canceled_at = UserDatetimeField(read_only=True)
 
+    def get_fields(self):
+        fields = super().get_fields()
+
+        request = self.context.get("request")
+
+        if request and request.user.is_authenticated:
+            fields["category_id"].queryset = Category.objects.filter(
+                created_by=request.user
+            )
+
+        return fields
+
     class Meta:
         model = Task
         fields = ['id', 'name', 'owner', 'category', 'description', 'status', 'priority', 'start_date', 'due_date',
@@ -26,11 +44,25 @@ class TaskSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'status']
 
     def validate(self, attrs) :
-        start_date = attrs.get('start_date', None)
-        due_date = attrs.get('due_date', None)
-        if start_date is not None and due_date is not None:
-            if start_date > due_date:
-                raise serializers.ValidationError('Start date cannot be greater than due date')
+        start_date = attrs.get(
+            "start_date",
+            getattr(self.instance, "start_date", None)
+        )
+
+        due_date = attrs.get(
+            "due_date",
+            getattr(self.instance, "due_date", None)
+        )
+
+        if (
+                start_date is not None
+                and due_date is not None
+                and start_date > due_date
+        ):
+            raise serializers.ValidationError({
+                "due_date": "Due date must be greater than start date."
+            })
+
         return attrs
 
 
@@ -49,11 +81,27 @@ class TaskStatusSerializer(serializers.ModelSerializer):
             }}
 
     def validate(self, attrs):
-        status = attrs.get('status', None)
+        new_status = attrs.get("status")
         old_status = self.instance.status
-        if not status == old_status + 1 or not status == old_status - 1:
-            raise serializers.ValidationError('Task status is invalid')
-        return attrs
+
+        allowed_transitions = {
+            Task.Status.TODO: [
+                Task.Status.IN_PROGRESS,
+                Task.Status.CANCELED,
+            ],
+            Task.Status.IN_PROGRESS: [
+                Task.Status.COMPLETED,
+                Task.Status.CANCELED,
+            ],
+            Task.Status.COMPLETED: [],
+            Task.Status.CANCELED: [],
+            Task.Status.EXPIRED: [],
+        }
+
+        if new_status not in allowed_transitions[old_status]:
+            raise serializers.ValidationError({
+                "status": "Invalid status transition."
+            })
 
 
     def update(self, instance, validated_data):
@@ -67,7 +115,7 @@ class TaskStatusSerializer(serializers.ModelSerializer):
                 validated_data['started_at'] = timezone.now()
 
 
-        super().update(instance, validated_data)
+        return super().update(instance, validated_data)
 
 
 
