@@ -1,13 +1,19 @@
+import profile
+
 from rest_framework import serializers
 from datetime import timezone
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 class UserDatetimeField(serializers.DateTimeField):
 
     def default_timezone(self) :
         request = self.context.get("request")
-        if request or not request.user.is_authenticated:
+        if not request or not request.user.is_authenticated:
             return timezone.utc
 
-        return ZoneInfo(request.user.profile.timezone)
+        profile = getattr(request.user, "profile", None)
+        try:
+            return ZoneInfo(profile.timezone)
+        except ZoneInfoNotFoundError:
+            return timezone.utc

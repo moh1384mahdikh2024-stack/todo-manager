@@ -31,6 +31,10 @@ urlpatterns = [
         "api/v1/categories/",
         include("apps.categories.urls"),
     ),
+    path(
+        "api/v1/tasks/",
+        include("apps.tasks.urls"),
+    )
 ]
 
 if settings.DEBUG:

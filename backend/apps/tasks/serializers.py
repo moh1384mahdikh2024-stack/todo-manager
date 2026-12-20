@@ -31,6 +31,7 @@ class TaskSerializer(serializers.ModelSerializer):
         if start_date is not None and due_date is not None:
             if start_date > due_date:
                 raise serializers.ValidationError('Start date cannot be greater than due date')
+        return attrs
 
 
     def create(self, validated_data):
@@ -47,13 +48,21 @@ class TaskStatusSerializer(serializers.ModelSerializer):
                 'write_only': True
             }}
 
+    def validate(self, attrs):
+        status = attrs.get('status', None)
+        old_status = self.instance.status
+        if not status == old_status + 1 or not status == old_status - 1:
+            raise serializers.ValidationError('Task status is invalid')
+        return attrs
+
+
     def update(self, instance, validated_data):
         status=  validated_data.get('status', None)
         if status is not None:
             if status == 3:
                 validated_data['completed_at'] = timezone.now()
             elif status == 4:
-                validated_data['canceled'] = timezone.now()
+                validated_data['canceled_at'] = timezone.now()
             if status == 2:
                 validated_data['started_at'] = timezone.now()
 
