@@ -31,11 +31,13 @@ class TaskViewSet(CachedReadMixin, CacheInvalidationMixin, ModelViewSet):
 
 
     @action(detail=True, methods=['patch'],url_path='status', url_name='status')
-    def change_status(self, request, pk=None):
+    def change_status(self, request, task_id=None):
         task = self.get_object()
         serializer = TaskStatusSerializer(instance=task, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        scopes = self.get_invalidation_scopes(serializer.instance)
+        self.schedule_cache_invalidation(scopes)
         transaction.on_commit(
             lambda : logger.info(
                 "Task status changed successfully",

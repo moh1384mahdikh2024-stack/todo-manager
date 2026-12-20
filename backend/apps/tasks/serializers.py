@@ -32,14 +32,14 @@ class TaskSerializer(serializers.ModelSerializer):
 
         if request and request.user.is_authenticated:
             fields["category_id"].queryset = Category.objects.filter(
-                created_by=request.user
+                owner=request.user
             )
 
         return fields
 
     class Meta:
         model = Task
-        fields = ['id', 'name', 'owner', 'category', 'description', 'status', 'priority', 'start_date', 'due_date',
+        fields = ['id', 'name', 'owner', 'category', 'category_id','description', 'status', 'priority', 'start_date', 'due_date',
                   'started_at', 'completed_at', 'canceled_at']
         read_only_fields = ['id', 'status']
 
@@ -75,10 +75,10 @@ class TaskStatusSerializer(serializers.ModelSerializer):
     class Meta:
         model = Task
         fields = ['status']
-        extra_kwargs = {
-            'status': {
-                'write_only': True
-            }}
+        # extra_kwargs = {
+        #     'status': {
+        #         'write_only': True
+        #     }}
 
     def validate(self, attrs):
         new_status = attrs.get("status")
@@ -102,6 +102,7 @@ class TaskStatusSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "status": "Invalid status transition."
             })
+        return attrs
 
 
     def update(self, instance, validated_data):
