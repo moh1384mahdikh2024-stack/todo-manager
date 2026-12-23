@@ -256,3 +256,23 @@ class ResetPasswordTokenSerializer(serializers.Serializer):
 
         attrs.pop("confirm_new_password", None)
         return attrs
+
+class DetailResponseSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+
+
+class TokenPairResponseSerializer(serializers.Serializer):
+    refresh = serializers.CharField()
+    access = serializers.CharField()
+
+
+class EmailVerificationResponseSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+    profile = ProfileSerializer(read_only=True)
+
+
+class RegisterResponseSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    email = serializers.EmailField()
+    first_name = serializers.CharField()
+    last_name = serializers.CharField(allow_blank=True)

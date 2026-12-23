@@ -221,6 +221,6 @@ __marimo__/
 
 # Application logs
 backend/logs/*.log
-
+backend/logs/
 # Pycharm Settings
 .idea/

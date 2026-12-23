@@ -12,9 +12,18 @@ from drf_spectacular.utils import extend_schema, OpenApiResponse
 from apps.accounts import serializers
 from apps.accounts.models import User, Profile
 from apps.accounts.serializers import (
-    RegisterSerializer, LoginSerializer, UserTokenBlacklistSerializer,
-    ProfileSerializer, VerificationCodeSerializer, ChangePasswordSerializer,
-    ResetPasswordEmailSerializer, ResetPasswordTokenSerializer,
+    RegisterSerializer,
+    LoginSerializer,
+    UserTokenBlacklistSerializer,
+    ProfileSerializer,
+    VerificationCodeSerializer,
+    ChangePasswordSerializer,
+    ResetPasswordEmailSerializer,
+    ResetPasswordTokenSerializer,
+    DetailResponseSerializer,
+    TokenPairResponseSerializer,
+    EmailVerificationResponseSerializer,
+    RegisterResponseSerializer,
 )
 from apps.accounts.selectors import ProfileSelector
 from apps.accounts.services.user_services import UserService
@@ -31,9 +40,43 @@ class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
 
+    @extend_schema(
+        operation_id="register",
+        tags=["Authentication"],
+        summary="Register a new user",
+        description="Creates a new user account.",
+        request=RegisterSerializer,
+        responses={
+            201: RegisterResponseSerializer,
+            400: OpenApiResponse(
+                description="Invalid registration data."
+            ),
+        },
+        auth=[],
+    )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
+
 
 class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
+
+    @extend_schema(
+        operation_id="login",
+        tags=["Authentication"],
+        summary="User login",
+        description="Authenticates a user using email and password.",
+        request=LoginSerializer,
+        responses={
+            200: TokenPairResponseSerializer,
+            401: OpenApiResponse(
+                description="Invalid email or password."
+            ),
+        },
+        auth=[],
+    )
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
 
 
 class LogoutView(TokenBlacklistView):
@@ -89,6 +132,7 @@ class VerifyEmailRequestView(APIView):
 
     @extend_schema(
         operation_id="request_email_verification",
+        tags=["Authentication"],
         summary="Request email verification code",
         description=(
                 "Sends an email verification code to the authenticated user. "
@@ -96,15 +140,9 @@ class VerifyEmailRequestView(APIView):
         ),
         request=None,
         responses={
-            202: OpenApiResponse(
-                description="Verification code sent successfully."
-            ),
-            400: OpenApiResponse(
-                description="Email verification request failed."
-            ),
-            429: OpenApiResponse(
-                description="Verification cooldown is active."
-            ),
+            202: DetailResponseSerializer,
+            400: DetailResponseSerializer,
+            429: DetailResponseSerializer,
         },
     )
     def post(self, request, *args, **kwargs):
@@ -123,6 +161,18 @@ class EmailVerificationConfirmView(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = VerificationCodeSerializer
 
+    @extend_schema(
+        operation_id="confirm_email_verification",
+        tags=["Authentication"],
+        summary="Confirm email verification",
+        description="Verifies the authenticated user's email using the verification code.",
+        request=VerificationCodeSerializer,
+        responses={
+            200: EmailVerificationResponseSerializer,
+            400: DetailResponseSerializer,
+            408: DetailResponseSerializer,
+        },
+    )
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -150,6 +200,19 @@ class ChangePasswordView(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = ChangePasswordSerializer
 
+    @extend_schema(
+        operation_id="change_password",
+        tags=["Authentication"],
+        summary="Change password",
+        description="Changes the authenticated user's password.",
+        request=ChangePasswordSerializer,
+        responses={
+            200: DetailResponseSerializer,
+            400: OpenApiResponse(
+                description="Invalid password or password confirmation."
+            ),
+        },
+    )
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -166,6 +229,21 @@ class ChangePasswordView(generics.GenericAPIView):
 class ResetPasswordRequestView(generics.GenericAPIView):
     permission_classes = [AllowAny]
     serializer_class = ResetPasswordEmailSerializer
+
+    @extend_schema(
+        operation_id="request_password_reset",
+        tags=["Authentication"],
+        summary="Request password reset",
+        description=(
+                "Requests a password reset link. "
+                "The response does not reveal whether the email belongs to an account."
+        ),
+        request=ResetPasswordEmailSerializer,
+        responses={
+            202: DetailResponseSerializer,
+        },
+        auth=[],
+    )
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -187,6 +265,20 @@ class ResetPasswordConfirmView(generics.GenericAPIView):
     authentication_classes = []
     serializer_class = ResetPasswordTokenSerializer
 
+    @extend_schema(
+        operation_id="confirm_password_reset",
+        tags=["Authentication"],
+        summary="Confirm password reset",
+        description="Resets the user's password using the reset token and UID.",
+        request=ResetPasswordTokenSerializer,
+        responses={
+            200: DetailResponseSerializer,
+            400: OpenApiResponse(
+                description="Invalid reset token or password."
+            ),
+        },
+        auth=[],
+    )
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)

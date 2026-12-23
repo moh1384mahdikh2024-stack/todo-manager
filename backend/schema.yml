@@ -8,9 +8,12 @@ info:
 paths:
   /api/v1/auth/email/verification/confirm/:
     post:
-      operationId: v1_auth_email_verification_confirm_create
+      operationId: confirm_email_verification
+      description: Verifies the authenticated user's email using the verification
+        code.
+      summary: Confirm email verification
       tags:
-      - v1
+      - Authentication
       requestBody:
         content:
           application/json:
@@ -31,7 +34,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VerificationCode'
+                $ref: '#/components/schemas/EmailVerificationResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
+        '408':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
           description: ''
   /api/v1/auth/email/verification/request/:
     post:
@@ -40,25 +55,36 @@ paths:
         request body is required.
       summary: Request email verification code
       tags:
-      - v1
+      - Authentication
       security:
       - jwtAuth: []
       - cookieAuth: []
       responses:
         '202':
-          description: Verification code sent successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
         '400':
-          description: Email verification request failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
         '429':
-          description: Verification cooldown is active.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailResponse'
+          description: ''
   /api/v1/auth/login/:
     post:
-      operationId: v1_auth_login_create
-      description: |-
-        Takes a set of user credentials and returns an access and refresh JSON web
-        token pair to prove the authentication of those credentials.
+      operationId: login
+      description: Authenticates a user using email and password.
+      summary: User login
       tags:
-      - v1
+      - Authentication
       requestBody:
         content:
           application/json:
@@ -76,8 +102,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Login'
+                $ref: '#/components/schemas/TokenPairResponse'
           description: ''
+        '401':
+          description: Invalid email or password.
   /api/v1/auth/logout/:
     post:
       operationId: v1_auth_logout_create
@@ -109,9 +137,11 @@ paths:
           description: ''
   /api/v1/auth/password/change/:
     post:
-      operationId: v1_auth_password_change_create
+      operationId: change_password
+      description: Changes the authenticated user's password.
+      summary: Change password
       tags:
-      - v1
+      - Authentication
       requestBody:
         content:
           application/json:
@@ -132,13 +162,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ChangePassword'
+                $ref: '#/components/schemas/DetailResponse'
           description: ''
+        '400':
+          description: Invalid password or password confirmation.
   /api/v1/auth/password/reset/confirm/:
     post:
-      operationId: v1_auth_password_reset_confirm_create
+      operationId: confirm_password_reset
+      description: Resets the user's password using the reset token and UID.
+      summary: Confirm password reset
       tags:
-      - v1
+      - Authentication
       requestBody:
         content:
           application/json:
@@ -151,20 +185,23 @@ paths:
             schema:
               $ref: '#/components/schemas/ResetPasswordToken'
         required: true
-      security:
-      - {}
       responses:
         '200':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ResetPasswordToken'
+                $ref: '#/components/schemas/DetailResponse'
           description: ''
+        '400':
+          description: Invalid reset token or password.
   /api/v1/auth/password/reset/request/:
     post:
-      operationId: v1_auth_password_reset_request_create
+      operationId: request_password_reset
+      description: Requests a password reset link. The response does not reveal whether
+        the email belongs to an account.
+      summary: Request password reset
       tags:
-      - v1
+      - Authentication
       requestBody:
         content:
           application/json:
@@ -177,16 +214,12 @@ paths:
             schema:
               $ref: '#/components/schemas/ResetPasswordEmail'
         required: true
-      security:
-      - jwtAuth: []
-      - cookieAuth: []
-      - {}
       responses:
-        '200':
+        '202':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ResetPasswordEmail'
+                $ref: '#/components/schemas/DetailResponse'
           description: ''
   /api/v1/auth/profile/:
     get:
@@ -255,9 +288,11 @@ paths:
           description: ''
   /api/v1/auth/register/:
     post:
-      operationId: v1_auth_register_create
+      operationId: register
+      description: Creates a new user account.
+      summary: Register a new user
       tags:
-      - v1
+      - Authentication
       requestBody:
         content:
           application/json:
@@ -270,17 +305,15 @@ paths:
             schema:
               $ref: '#/components/schemas/Register'
         required: true
-      security:
-      - jwtAuth: []
-      - cookieAuth: []
-      - {}
       responses:
         '201':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Register'
+                $ref: '#/components/schemas/RegisterResponse'
           description: ''
+        '400':
+          description: Invalid registration data.
   /api/v1/auth/token/refresh/:
     post:
       operationId: v1_auth_token_refresh_create
@@ -748,6 +781,25 @@ components:
       - confirm_new_password
       - current_password
       - new_password
+    DetailResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    EmailVerificationResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+        profile:
+          allOf:
+          - $ref: '#/components/schemas/Profile'
+          readOnly: true
+      required:
+      - detail
+      - profile
     LanguageEnum:
       enum:
       - en
@@ -985,6 +1037,24 @@ components:
       - first_name
       - id
       - password
+    RegisterResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        first_name:
+          type: string
+        last_name:
+          type: string
+      required:
+      - email
+      - first_name
+      - id
+      - last_name
     ResetPasswordEmail:
       type: object
       properties:
@@ -1111,6 +1181,16 @@ components:
         * `dark` - Dark
         * `light` - Light
         * `system` - System
+    TokenPairResponse:
+      type: object
+      properties:
+        refresh:
+          type: string
+        access:
+          type: string
+      required:
+      - access
+      - refresh
     TokenRefresh:
       type: object
       properties:
