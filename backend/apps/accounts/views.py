@@ -84,6 +84,18 @@ class LogoutView(TokenBlacklistView):
     permission_classes = [IsAuthenticated]
     serializer_class = UserTokenBlacklistSerializer
 
+    @extend_schema(
+        operation_id="logout",
+        tags=["Authentication"],
+        summary="User logout",
+        description="Blacklists the provided refresh token.",
+        request=UserTokenBlacklistSerializer,
+        responses={
+            200: OpenApiResponse(
+                description="Refresh token blacklisted successfully."
+            ),
+        },
+    )
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
 

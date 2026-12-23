@@ -1,13 +1,11 @@
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
-from dateutil.utils import today
 from django_filters.rest_framework import FilterSet
 import django_filters
 from apps.common.filters import NullsLastOrderingFilter
 
 from .models import Task, Priority
-from ..accounts.models import Profile
 
 
 class TaskFilter(FilterSet):
@@ -32,7 +30,7 @@ class TaskFilter(FilterSet):
         choices=[
             ('all', 'all'),
             ('today', 'today'),
-            'this_week', 'this_week',
+            ('this_week', 'this_week'),
             ('two_weeks', 'two_weeks'),
             ('this_month', 'this_month'),
         ],
