@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt.token_blacklist',
     'debug_toolbar',
     'django_filters',
+    'drf_spectacular',
 
     # Local Apps
     'apps.accounts.apps.AccountsConfig',
@@ -272,7 +273,8 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.common.exceptions.handlers.custom_exception_handler",
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
-    ]
+    ],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema'
 }
 
 # SimpleJWT Settings
@@ -348,3 +350,20 @@ INTERNAL_IPS = [
 
 # Front-End Settings
 FRONTEND_URL = os.getenv("FRONTEND_URL")
+
+# Spectacular Setting
+SPECTACULAR_SETTINGS = {
+    "TITLE": "To-do Manager API",
+    "DESCRIPTION": """
+    REST API documentation for To-do Manager.
+
+    This API provides:
+    - User authentication and account management
+    - Email verification
+    - Password management
+    - Task management
+    - Category management
+    """,
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+}

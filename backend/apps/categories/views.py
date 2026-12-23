@@ -7,6 +7,7 @@ from rest_framework.filters import OrderingFilter
 from django.db import transaction
 
 from apps.categories.filters import CategoryFilter
+from apps.categories.models import Category
 from apps.categories.selectors import CategorySelector
 from apps.categories.serializers import CategorySerializer
 from apps.common.caching.mixins import CachedReadMixin, CacheInvalidationMixin
@@ -27,6 +28,9 @@ class CategoryViewSet(CacheInvalidationMixin,CachedReadMixin,ModelViewSet):
     filterset_class = CategoryFilter
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Category.objects.none()
+
         return CategorySelector.get_queryset(self.request.user)
 
     def perform_create(self, serializer):

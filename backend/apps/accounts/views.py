@@ -7,6 +7,7 @@ from rest_framework.exceptions import APIException, NotFound
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView
 from django.db import transaction
+from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts import serializers
 from apps.accounts.models import User, Profile
@@ -86,6 +87,26 @@ class ProfileRetrieveUpdateView(generics.RetrieveUpdateAPIView):
 class VerifyEmailRequestView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        operation_id="request_email_verification",
+        summary="Request email verification code",
+        description=(
+                "Sends an email verification code to the authenticated user. "
+                "No request body is required."
+        ),
+        request=None,
+        responses={
+            202: OpenApiResponse(
+                description="Verification code sent successfully."
+            ),
+            400: OpenApiResponse(
+                description="Email verification request failed."
+            ),
+            429: OpenApiResponse(
+                description="Verification cooldown is active."
+            ),
+        },
+    )
     def post(self, request, *args, **kwargs):
         try:
             EmailVerificationService.request_verification_code(user=request.user)
@@ -182,9 +203,24 @@ class ResetPasswordConfirmView(generics.GenericAPIView):
 
 class UserDestroyView(generics.DestroyAPIView):
     permission_classes = [IsAuthenticated]
+    serializer_class = serializers.UserBriefSerializer
 
     def get_object(self):
         return self.request.user
+
+    @extend_schema(
+        operation_id="delete_user_account",
+        summary="Delete user account",
+        description="Deletes the authenticated user's account.",
+        request=None,
+        responses={
+            204: OpenApiResponse(
+                description="User account deleted successfully."
+            ),
+        },
+    )
+    def delete(self, request, *args, **kwargs):
+        return super().delete(request, *args, **kwargs)
 
     def perform_destroy(self, instance) -> None:
         user_id = instance.pk
